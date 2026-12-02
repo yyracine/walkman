@@ -27,8 +27,11 @@ Le serveur affiche les adresses à ouvrir :
   Sur le telephone : http://192.168.1.65:4321
 ```
 
-Sur le téléphone (même Wi-Fi), ouvre l'adresse LAN puis « Ajouter à l'écran
-d'accueil » pour l'installer comme une application.
+Sur le téléphone (même Wi-Fi), ouvre l'adresse LAN puis utilise le bouton
+**Installer** (icône de téléchargement ambre en haut à droite) pour l'ajouter à
+l'écran d'accueil. Sur iPhone, ce bouton ouvre un pas-à-pas (**Partager › Sur
+l'écran d'accueil**), Safari n'implémentant pas l'invite automatique. Une fois
+installée, l'app s'ouvre en plein écran, sans barre d'adresse.
 
 ### Dossier de musique cherché, dans l'ordre
 

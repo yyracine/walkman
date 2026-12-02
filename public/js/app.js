@@ -300,6 +300,87 @@ function watchScan() {
   };
 }
 
+/* ---------------- installation (PWA) ---------------- */
+
+let installEvent = null;
+
+function isStandalone() {
+  try {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    if (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return true;
+  } catch (_) { /* matchMedia absent */ }
+  return navigator.standalone === true; // iOS
+}
+
+function isIos() {
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+}
+
+function showInstallButton() {
+  if (isStandalone()) return;
+  const btn = $('#btn-install');
+  if (btn) btn.hidden = false;
+}
+
+function hideInstallButton() {
+  const btn = $('#btn-install');
+  if (btn) btn.hidden = true;
+}
+
+// Safari iOS n'implemente pas beforeinstallprompt : on explique le geste.
+function openInstallHelp() {
+  const step = (n, html) =>
+    '<div class="install-step"><span class="install-num">' + n + '</span><span>' + html + '</span></div>';
+  openModal('Installer Walkman',
+    '<div style="padding:2px 8px 4px">' +
+      (isIos()
+        ? step(1, 'Ouvre le menu <b>Partager</b> de Safari (le carré avec une flèche).') +
+          step(2, 'Choisis <b>Sur l\'écran d\'accueil</b>.') +
+          step(3, 'Valide avec <b>Ajouter</b> : Walkman apparaît comme une app.') +
+          step(4, 'Lance-le depuis l\'écran d\'accueil : il s\'ouvre en plein écran, sans barre d\'adresse.')
+        : step(1, 'Ouvre le menu du navigateur (⋮ ou …).') +
+          step(2, 'Choisis <b>Installer l\'application</b> ou <b>Ajouter à l\'écran d\'accueil</b>.') +
+          step(3, 'Walkman s\'ouvre alors comme une application, sans barre d\'adresse.')) +
+    '</div>',
+    '<button class="btn btn-primary" data-act="modal-cancel">Compris</button>');
+}
+
+function bindInstall() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvent = e;
+    showInstallButton();
+  });
+  window.addEventListener('appinstalled', () => {
+    installEvent = null;
+    hideInstallButton();
+    toast('Walkman est installé');
+  });
+
+  const btn = $('#btn-install');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      if (!installEvent) { openInstallHelp(); return; }
+      const prompt = installEvent;
+      installEvent = null;
+      hideInstallButton();
+      try {
+        prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice && choice.outcome === 'accepted') toast('Installation en cours…');
+        else showInstallButton();
+      } catch (_) {
+        openInstallHelp();
+      }
+    });
+  }
+
+  // sur iOS, pas d'evenement : on propose l'aide directement
+  if (isIos() && !isStandalone()) showInstallButton();
+}
+
 /* ---------------- evenements ---------------- */
 
 function openSheet() {
@@ -567,6 +648,7 @@ function bindEvents() {
 
 async function boot() {
   bindEvents();
+  bindInstall();
   Player.on(renderPlayer);
   document.getElementById('volume').value = String(Math.round(store.get('volume', 1) * 100));
   try {

@@ -377,3 +377,30 @@ input[type=range]::-moz-range-thumb {
   .scan-hud { padding: 8px 12px 7px; }
   .scan-text { font-size: 11px; }
 }
+/* ---------- bouton d'installation (PWA) ---------- */
+.icon-btn.install {
+  color: #17120a;
+  background: linear-gradient(150deg, var(--accent), var(--accent-2));
+  box-shadow: 0 4px 14px rgba(255, 140, 50, 0.28);
+  animation: installPulse 2.6s ease-in-out infinite;
+}
+.icon-btn.install:hover { background: linear-gradient(150deg, var(--accent-2), var(--accent)); color: #17120a; }
+@keyframes installPulse {
+  0%, 100% { box-shadow: 0 4px 14px rgba(255, 140, 50, 0.28); }
+  50%      { box-shadow: 0 4px 20px rgba(255, 140, 50, 0.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn.install { animation: none; }
+}
+.install-step {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.install-step:last-child { border-bottom: 0; }
+.install-step b { color: var(--text); font-weight: 600; }
+.install-num {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 12px; font-weight: 700;
+}
