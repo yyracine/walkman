@@ -10,7 +10,8 @@
     "cert": "node tools/make-cert.js",
     "cert:info": "node server.js --cert-info",
     "test": "node test/parsers.test.js && node test/library.test.js",
-    "icons": "node tools/make-icons.js"
+    "icons": "node tools/make-icons.js",
+    "doctor": "node tools/doctor.js"
   },
   "engines": {
     "node": ">=18"

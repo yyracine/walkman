@@ -129,6 +129,8 @@ appel à `GET /api/diagnostic`.
 server.js            serveur HTTP/HTTPS : statique + API + streaming (Range)
 lib/tags.js          lecture des métadonnées (ID3v1/v2, FLAC, OGG, MP4, WAV)
 lib/library.js       scan, cache disque, extraction des pochettes
+lib/config.js        résolution du dossier musical (serveur + diagnostic)
+lib/tls.js           openssl, adresses du réseau local, lecture du certificat
 public/              interface (HTML/CSS/JS vanilla, service worker, icônes)
 data/                données locales, non versionnées :
   library-cache.json   cache des métadonnées (écriture atomique)
@@ -138,6 +140,7 @@ data/                données locales, non versionnées :
 test/                tests sans dépendance (npm test)
 tools/make-icons.js  régénère les icônes PNG (npm run icons)
 tools/make-cert.js   génère le certificat HTTPS (npm run cert)
+tools/doctor.js      diagnostic de l'installation (npm run doctor)
 ```
 
 ## API
@@ -165,6 +168,19 @@ npm test     # ou : node test/parsers.test.js && node test/library.test.js
 - `library.test.js` : scan parallèle équivalent au scan séquentiel, fichier
   illisible, tri, cache versionné, rescan sans changement, pochette supprimée,
   fichier retagué, purge des pochettes orphelines.
+
+## Diagnostic
+
+```powershell
+npm run doctor            # controle lisible
+npm run doctor -- --json  # sortie JSON (scripts, support)
+```
+
+Vérifie en une passe : version de Node, dossier musical (et sa provenance),
+nombre de fichiers audio, état du cache, pochettes orphelines, port libre,
+validité du certificat et couverture des adresses locales, droit d'écriture
+dans `data/`, présence d'openssl. Code de sortie `1` s'il reste une erreur
+bloquante, `0` sinon (les avertissements ne bloquent pas).
 
 ## Arrêt
 

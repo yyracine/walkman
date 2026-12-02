@@ -5,59 +5,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const tls = require('../lib/tls');
 
 const OUT_DIR = path.join(__dirname, '..', 'data', 'tls');
 const KEY_FILE = path.join(OUT_DIR, 'key.pem');
 const CERT_FILE = path.join(OUT_DIR, 'cert.pem');
 const DAYS = 825;
 
-function tryRun(bin, args) {
-  try {
-    return execFileSync(bin, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch (_) {
-    return null;
-  }
-}
-
-// openssl n'est pas forcement dans le PATH (Git pour Windows le cache dans usr/bin)
-function findOpenssl() {
-  const candidates = ['openssl'];
-  const gitCmd = tryRun('where', ['git']) || tryRun('which', ['git']);
-  if (gitCmd) {
-    const gitExe = gitCmd.split(/\r?\n/)[0].trim();
-    if (gitExe) {
-      const root = path.dirname(path.dirname(gitExe)); // ...\Git\cmd\git.exe -> ...\Git
-      candidates.push(path.join(root, 'usr', 'bin', 'openssl.exe'));
-      candidates.push(path.join(root, 'mingw64', 'bin', 'openssl.exe'));
-    }
-  }
-  for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)']]) {
-    if (!base) continue;
-    candidates.push(path.join(base, 'Git', 'usr', 'bin', 'openssl.exe'));
-    candidates.push(path.join(base, 'OpenSSL-Win64', 'bin', 'openssl.exe'));
-    candidates.push(path.join(base, 'OpenSSL-Win32', 'bin', 'openssl.exe'));
-  }
-  candidates.push('/usr/bin/openssl', '/usr/local/bin/openssl', '/opt/homebrew/bin/openssl');
-  for (const bin of candidates) {
-    const out = tryRun(bin, ['version']);
-    if (out && /^OpenSSL/i.test(out.trim())) return { bin, version: out.trim() };
-  }
-  return null;
-}
-
-function lanIPv4() {
-  const out = new Set();
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) out.add(net.address);
-    }
-  }
-  return Array.from(out);
-}
-
 function main() {
-  const ssl = findOpenssl();
+  const ssl = tls.findOpenssl();
   if (!ssl) {
     console.error('openssl introuvable.');
     console.error('Installe OpenSSL, ou utilise le openssl fourni avec Git pour Windows,');
@@ -69,7 +25,7 @@ function main() {
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  const ips = lanIPv4();
+  const ips = tls.lanIPv4();
   const host = os.hostname();
   const alt = ['DNS.1 = localhost', 'DNS.2 = ' + host, 'IP.1 = 127.0.0.1', 'IP.2 = ::1'];
   ips.forEach((ip, i) => alt.push('IP.' + (i + 3) + ' = ' + ip));
@@ -103,22 +59,24 @@ function main() {
     '-config', cfgFile,
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
-  const text = tryRun(ssl.bin, ['x509', '-in', CERT_FILE, '-noout', '-subject', '-dates', '-fingerprint', '-sha256']) || '';
+  const info = tls.certInfo(CERT_FILE);
   console.log('');
   console.log('Certificat genere :');
   console.log('  cle  : ' + KEY_FILE);
   console.log('  cert : ' + CERT_FILE);
-  for (const line of text.split(/\r?\n/)) {
-    const l = line.trim();
-    if (!l) continue;
-    if (/^(subject|notBefore|notAfter|sha256)/i.test(l)) console.log('  ' + l.replace(/^(SHA256 Fingerprint)=/i, 'empreinte SHA-256 : '));
+  if (info.error) {
+    console.log('  (' + info.error + ')');
+  } else {
+    console.log('  sujet          : ' + info.subject);
+    console.log('  valide jusqu au: ' + info.validTo.toISOString().slice(0, 10) + '  (' + info.daysLeft + ' jours)');
+    console.log('  empreinte      : ' + info.fingerprint);
   }
   console.log('');
   console.log('Noms couverts :');
   console.log('  localhost, ' + host + (ips.length ? ', ' + ips.join(', ') : ''));
   console.log('');
   console.log('Demarrage :');
-  console.log('  node server.js --https ' + (process.env.PORT ? '(PORT=' + process.env.PORT + ')' : ''));
+  console.log('  node server.js --https' + (process.env.PORT ? '   (PORT=' + process.env.PORT + ')' : ''));
   console.log('');
   console.log('Sur le telephone, ouvre https://<ip-du-pc>:4321 puis accepte l\'avertissement.');
   console.log('Android : Avance > Continuer.  iOS : Continuer > Visiter le site.');

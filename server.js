@@ -6,6 +6,8 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { Library } = require('./lib/library');
+const tls = require('./lib/tls');
+const { resolveMusicDir: resolveMusicDirShared } = require('./lib/config');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -40,30 +42,7 @@ if (FLAGS.includes('--help') || FLAGS.includes('-h')) {
 
 // --- certificat TLS ---
 function readCertInfo() {
-  let pem;
-  try {
-    pem = fs.readFileSync(TLS_CERT, 'utf8');
-  } catch (err) {
-    return { error: 'certificat introuvable (' + TLS_CERT + ') : lance npm run cert' };
-  }
-  if (typeof crypto.X509Certificate !== 'function') {
-    return { error: 'Node ' + process.version + ' ne sait pas lire les certificats X.509' };
-  }
-  try {
-    const x = new crypto.X509Certificate(pem);
-    const validTo = new Date(x.validTo);
-    const validFrom = new Date(x.validFrom);
-    return {
-      subject: String(x.subject || '').replace(/\n/g, ', ').trim(),
-      san: String(x.subjectAltName || ''),
-      validFrom,
-      validTo,
-      fingerprint: String(x.fingerprint256 || ''),
-      daysLeft: Math.floor((validTo.getTime() - Date.now()) / 86400000),
-    };
-  } catch (err) {
-    return { error: 'certificat illisible : ' + (err && err.message || err) };
-  }
+  return tls.certInfo(TLS_CERT);
 }
 
 function printCertInfo(info) {
@@ -143,22 +122,7 @@ const AUDIO_MIME = {
 };
 
 function resolveMusicDir() {
-  const candidates = [
-    POSITIONAL[0],
-    process.env.MUSIC_DIR,
-    (() => {
-      try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')).musicDir; } catch (_) { return null; }
-    })(),
-    path.join(os.homedir(), 'Music'),
-    path.join(ROOT, 'music'),
-  ];
-  for (const c of candidates) {
-    if (!c) continue;
-    try {
-      if (fs.statSync(c).isDirectory()) return path.resolve(c);
-    } catch (_) { /* next */ }
-  }
-  return path.join(os.homedir(), 'Music');
+  return resolveMusicDirShared(ROOT, POSITIONAL[0]).dir;
 }
 
 const musicDir = resolveMusicDir();
