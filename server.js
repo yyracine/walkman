@@ -20,6 +20,11 @@ const USE_HTTPS = FLAGS.includes('--https') || /^(1|true|oui|yes)$/i.test(proces
 const TLS_KEY = process.env.TLS_KEY || path.join(DATA_DIR, 'tls', 'key.pem');
 const TLS_CERT = process.env.TLS_CERT || path.join(DATA_DIR, 'tls', 'cert.pem');
 
+let VERSION = '';
+try {
+  VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '';
+} catch (_) { /* pas de package.json : sans importance */ }
+
 if (FLAGS.includes('--help') || FLAGS.includes('-h')) {
   console.log('Walkman - lecteur de musique local');
   console.log('');
@@ -309,6 +314,23 @@ async function handleApi(req, res, url) {
       count: library.tracks.length,
       elapsedMs: p.startedAt ? (p.finishedAt || Date.now()) - p.startedAt : 0,
       cert: certState(),
+    });
+  }
+
+  if (parts[1] === 'diagnostic' && parts.length === 2) {
+    const p = library.progress;
+    return json(res, 200, {
+      app: 'walkman',
+      version: VERSION,
+      node: process.version,
+      platform: process.platform,
+      https: USE_HTTPS,
+      port: PORT,
+      cert: certState(),
+      certUrl: '/cert.pem',
+      musicDir,
+      tracks: library.tracks.length,
+      scan: { scanning: p.scanning, done: p.done, total: p.total },
     });
   }
 

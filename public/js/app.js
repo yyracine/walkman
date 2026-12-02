@@ -337,7 +337,8 @@ function hideInstallButton() {
 
 // Safari iOS n'implemente pas beforeinstallprompt : on explique le geste.
 // Resume du certificat, affiche dans la fenetre d'installation.
-function certLine(cert) {
+function certLine(cert, withLink) {
+  const tail = withLink ? ' · <a href="/cert.pem" download>télécharger</a>' : '';
   if (!cert) return '';
   if (!cert.ok) {
     return '<div class="cert-state">Aucun certificat trouvé : <code>npm run cert</code></div>';
@@ -350,17 +351,18 @@ function certLine(cert) {
   }
   const warn = days < 30 ? ' warn' : '';
   return '<div class="cert-state' + warn + '">Certificat valable encore <b>' + days + ' jour' +
-    (days > 1 ? 's' : '') + '</b> · empreinte …' + fp + '</div>';
+    (days > 1 ? 's' : '') + '</b> · empreinte …' + fp + tail + '</div>';
 }
 
 // Le diagnostic en tete indique pourquoi l'invite native ne vient pas.
 function installDiagnostic(cert) {
   const note = (html) => '<div class="install-note">' + html + '</div>';
-  const withCert = (html) => note(html + (cert && !cert.ok ? '' : certLine(cert)));
+  // dans le cas « service worker refuse », un gros bouton de telechargement suffit
+  const withCert = (html) => note(html + certLine(cert, swState !== 'error'));
   if (!secureContext()) {
     return note('<b>Page ouverte en HTTP.</b> L\'installation native exige HTTPS : ' +
       'lance <code>npm run cert</code> puis <code>npm run start:https</code>, et rouvre l\'app ' +
-      'en <b>https://</b> (adresse affichée au démarrage du serveur).' + certLine(cert));
+      'en <b>https://</b> (adresse affichée au démarrage du serveur).' + certLine(cert, true));
   }
   if (swState === 'error') {
     return withCert('<b>Le navigateur a refusé le service worker.</b> C\'est presque toujours le ' +
@@ -384,9 +386,15 @@ function installDiagnostic(cert) {
 async function openInstallHelp() {
   let cert = null;
   try {
-    const st = await api('/api/status');
-    cert = (st && st.cert) || null;
-  } catch (_) { /* serveur injoignable : diagnostic sans certificat */ }
+    const diag = await api('/api/diagnostic');
+    cert = (diag && diag.cert) || null;
+  } catch (_) {
+    // serveur ancien ou injoignable : on reessaie avec /api/status
+    try {
+      const st = await api('/api/status');
+      cert = (st && st.cert) || null;
+    } catch (_) { /* diagnostic sans certificat */ }
+  }
   const step = (n, html) =>
     '<div class="install-step"><span class="install-num">' + n + '</span><span>' + html + '</span></div>';
   openModal('Installer Walkman',

@@ -443,3 +443,9 @@ input[type=range]::-moz-range-thumb {
 }
 .cert-state b { color: var(--muted); }
 .cert-state.warn, .cert-state.warn b { color: var(--accent); }
+.cert-state a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 176, 58, 0.4);
+}
+.cert-state a:hover { border-bottom-color: var(--accent); }
