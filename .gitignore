@@ -1,0 +1,13 @@
+# Donnees locales (cache, pochettes, playlists)
+data/
+
+# Journaux
+*.log
+
+# Dependances (le projet n'en a aucune, par securite)
+node_modules/
+
+# Divers
+*.tmp
+.DS_Store
+Thumbs.db

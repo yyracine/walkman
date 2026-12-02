@@ -1,0 +1,15 @@
+{
+  "name": "walkman",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Walkman - lecteur de musique local pour PC et telephones (PWA + serveur Node sans dependance)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/parsers.test.js && node test/library.test.js",
+    "icons": "node tools/make-icons.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
