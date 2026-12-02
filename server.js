@@ -12,6 +12,26 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
 const PORT = Number(process.env.PORT || 4321);
 
+// --- options de ligne de commande ---
+const ARGV = process.argv.slice(2);
+const FLAGS = ARGV.filter((a) => a.startsWith('-'));
+const POSITIONAL = ARGV.filter((a) => !a.startsWith('-'));
+const USE_HTTPS = FLAGS.includes('--https') || /^(1|true|oui|yes)$/i.test(process.env.HTTPS || '');
+const TLS_KEY = process.env.TLS_KEY || path.join(DATA_DIR, 'tls', 'key.pem');
+const TLS_CERT = process.env.TLS_CERT || path.join(DATA_DIR, 'tls', 'cert.pem');
+
+if (FLAGS.includes('--help') || FLAGS.includes('-h')) {
+  console.log('Walkman - lecteur de musique local');
+  console.log('');
+  console.log('  node server.js [dossier-musique] [--https]');
+  console.log('');
+  console.log('  --https       sert en HTTPS avec data/tls/cert.pem (node tools/make-cert.js)');
+  console.log('  dossier       dossier musical (sinon MUSIC_DIR, config.json, ~/Music, ./music)');
+  console.log('');
+  console.log('  PORT=4400 node server.js      change le port (defaut 4321)');
+  process.exit(0);
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -41,7 +61,7 @@ const AUDIO_MIME = {
 
 function resolveMusicDir() {
   const candidates = [
-    process.argv[2],
+    POSITIONAL[0],
     process.env.MUSIC_DIR,
     (() => {
       try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')).musicDir; } catch (_) { return null; }
@@ -268,12 +288,34 @@ async function handleApi(req, res, url) {
   return json(res, 404, { error: 'route inconnue' });
 }
 
-const server = http.createServer((req, res) => {
+function handleRequest(req, res) {
   let url;
   try {
     url = new URL(req.url, 'http://localhost');
   } catch (_) {
     res.writeHead(400).end('Requete invalide');
+    return;
+  }
+  // le certificat public, telechargeable pour etre approuve sur le telephone
+  if (url.pathname === '/cert.pem') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405).end('Methode non autorisee');
+      return;
+    }
+    let pem;
+    try {
+      pem = fs.readFileSync(TLS_CERT);
+    } catch (_) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Pas de certificat : node tools/make-cert.js');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/x-x509-ca-cert',
+      'Content-Disposition': 'attachment; filename="walkman-cert.pem"',
+      'Content-Length': pem.length,
+    });
+    res.end(req.method === 'HEAD' ? undefined : pem);
     return;
   }
   if (url.pathname.startsWith('/api/')) {
@@ -289,14 +331,36 @@ const server = http.createServer((req, res) => {
     return;
   }
   serveStatic(req, res, url.pathname);
-});
+}
+
+function createServer() {
+  if (!USE_HTTPS) return http.createServer(handleRequest);
+  const https = require('https');
+  let key;
+  let cert;
+  try {
+    key = fs.readFileSync(TLS_KEY);
+    cert = fs.readFileSync(TLS_CERT);
+  } catch (err) {
+    console.error('  HTTPS demande, mais le certificat est illisible :');
+    console.error('    cle  : ' + TLS_KEY);
+    console.error('    cert : ' + TLS_CERT);
+    console.error('  Genere-le avec :  node tools/make-cert.js');
+    console.error('  (' + (err && err.message || err) + ')');
+    process.exit(1);
+  }
+  return https.createServer({ key, cert }, handleRequest);
+}
+
+const server = createServer();
 
 function lanUrls(port) {
+  const scheme = USE_HTTPS ? 'https' : 'http';
   const out = [];
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {
     for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) out.push('http://' + net.address + ':' + port);
+      if (net.family === 'IPv4' && !net.internal) out.push(scheme + '://' + net.address + ':' + port);
     }
   }
   return out;
@@ -353,8 +417,10 @@ server.on('error', (err) => {
     console.error('  analyse impossible :', err.message);
   }
   server.listen(PORT, '0.0.0.0', () => {
+    const scheme = USE_HTTPS ? 'https' : 'http';
     console.log('');
-    console.log('  Sur ce PC      : http://localhost:' + PORT);
+    console.log('  Mode           : ' + (USE_HTTPS ? 'HTTPS (certificat auto-signe)' : 'HTTP'));
+    console.log('  Sur ce PC      : ' + scheme + '://localhost:' + PORT);
     for (const u of lanUrls(PORT)) console.log('  Sur le telephone : ' + u);
     console.log('');
     console.log('  Ctrl+C pour arreter.');

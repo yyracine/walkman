@@ -16,6 +16,7 @@ envoi sur Internet.
 ```powershell
 node server.js                       # dossier par défaut
 node server.js "D:\Ma Musique"       # dossier explicite
+node server.js --https               # HTTPS (voir plus bas)
 $env:PORT=4400; node server.js       # autre port
 npm start                            # identique à node server.js
 ```
@@ -48,6 +49,46 @@ installée, l'app s'ouvre en plein écran, sans barre d'adresse.
 | `PORT` | `4321` | port d'écoute (0.0.0.0) |
 | `MUSIC_DIR` | – | dossier musical (voir ci-dessus) |
 | `WALKMAN_SCAN_CONCURRENCY` | `8` | fichiers analysés en parallèle (1 à 32) |
+| `HTTPS` | – | `1` pour servir en HTTPS (= `--https`) |
+| `TLS_KEY` / `TLS_CERT` | `data/tls/*.pem` | certificat utilisé en HTTPS |
+
+## HTTPS (pour installer l'app sur le téléphone)
+
+Le navigateur ne propose l'installation native qu'en **contexte sécurisé**
+(HTTPS ou `localhost`). Pour l'obtenir sur le téléphone :
+
+```powershell
+npm run cert          # génère data/tls/key.pem et data/tls/cert.pem
+npm run start:https   # node server.js --https
+```
+
+`npm run cert` utilise le `openssl` fourni avec Git pour Windows et couvre
+automatiquement `localhost`, le nom de la machine et les adresses IPv4 du réseau
+local. Il affiche l'empreinte SHA-256 du certificat (utile pour vérifier sur le
+téléphone).
+
+Sur le téléphone, ouvre `https://<ip-du-pc>:4321` puis accepte l'avertissement
+(Android : *Avancé → Continuer* ; iOS : *Continuer → Visiter le site*). Le
+bouton **Installer** devient alors actif et l'app s'ouvre en plein écran.
+
+Le certificat est **auto-signé** : c'est normal que le navigateur avertisse.
+Il est valable 825 jours ; relance `npm run cert` pour le renouveler. Il n'est
+jamais versionné (`data/` est ignoré par git) et ne quitte pas ton réseau.
+
+**Si Chrome refuse d'installer l'app** (le service worker n'est pas enregistré
+tant que le certificat n'est pas approuvé), fais confiance au certificat sur le
+téléphone :
+
+1. télécharge-le depuis `https://<ip-du-pc>:4321/cert.pem` (ou copie
+   `data/tls/cert.pem`) ;
+2. Android : *Paramètres → Sécurité → Chiffrement et identifiants → Installer
+   un certificat → Certificat CA* ; iOS : ouvre le fichier, installe le profil,
+   puis *Réglages → Général → Informations → Réglages de confiance des
+   certificats* → active **Walkman** ;
+3. recharge la page : l'installation native devient disponible.
+
+Sans cette étape, l'app reste utilisable et le bouton **Installer** affiche le
+pas-à-pas manuel (ajout à l'écran d'accueil).
 
 ## Utilisation
 
@@ -67,7 +108,7 @@ installée, l'app s'ouvre en plein écran, sans barre d'adresse.
 ## Fichiers et dossiers
 
 ```
-server.js            serveur HTTP : statique + API + streaming (Range)
+server.js            serveur HTTP/HTTPS : statique + API + streaming (Range)
 lib/tags.js          lecture des métadonnées (ID3v1/v2, FLAC, OGG, MP4, WAV)
 lib/library.js       scan, cache disque, extraction des pochettes
 public/              interface (HTML/CSS/JS vanilla, service worker, icônes)
@@ -75,8 +116,10 @@ data/                données locales, non versionnées :
   library-cache.json   cache des métadonnées (écriture atomique)
   covers/              pochettes extraites, nommées <id>.<jpg|png>
   playlists.json       playlists
+  tls/                 certificat auto-signé (npm run cert)
 test/                tests sans dépendance (npm test)
 tools/make-icons.js  régénère les icônes PNG (npm run icons)
+tools/make-cert.js   génère le certificat HTTPS (npm run cert)
 ```
 
 ## API
@@ -85,6 +128,7 @@ tools/make-icons.js  régénère les icônes PNG (npm run icons)
 |---|---|---|
 | `/api/tracks` | GET | `{ musicDir, count, tracks[] }` |
 | `/api/status` | GET | avancement du scan : `{ scanning, done, total, count, elapsedMs }` |
+| `/cert.pem` | GET | certificat HTTPS public, à approuver sur le téléphone |
 | `/api/scan` | POST | réanalyse ; renvoie `{ count, pruned }` |
 | `/api/stream/:id` | GET/HEAD | flux audio, supporte `Range` (206) |
 | `/api/cover/:id` | GET/HEAD | pochette extraite (jpg/png) |
@@ -108,6 +152,15 @@ npm test     # ou : node test/parsers.test.js && node test/library.test.js
 `Ctrl+C` : le serveur ferme l'écoute, laisse les écritures se terminer et sort
 avec le code 0. Si le port est déjà pris, le message indique comment en choisir
 un autre.
+
+## Dépannage
+
+| Symptôme | Cause / solution |
+|---|---|
+| `openssl introuvable` | installe Git pour Windows (il contient openssl) ou OpenSSL, ou dépose `key.pem` + `cert.pem` dans `data/tls/` |
+| Le bouton Installer n'apparaît pas | il faut HTTPS (ou `localhost`) : lance `node server.js --https` |
+| Avertissement de sécurité sur le téléphone | normal avec un certificat auto-signé : *Avancé → Continuer* |
+| Le téléphone ne joint pas le PC | même Wi-Fi, et pare-feu Windows : autoriser Node sur le réseau privé |
 
 ## Notes
 
