@@ -23,12 +23,67 @@ const TLS_CERT = process.env.TLS_CERT || path.join(DATA_DIR, 'tls', 'cert.pem');
 if (FLAGS.includes('--help') || FLAGS.includes('-h')) {
   console.log('Walkman - lecteur de musique local');
   console.log('');
-  console.log('  node server.js [dossier-musique] [--https]');
+  console.log('  node server.js [dossier-musique] [--https] [--cert-info]');
   console.log('');
   console.log('  --https       sert en HTTPS avec data/tls/cert.pem (node tools/make-cert.js)');
+  console.log('  --cert-info   affiche le certificat (sujet, validite, empreinte) et quitte');
   console.log('  dossier       dossier musical (sinon MUSIC_DIR, config.json, ~/Music, ./music)');
   console.log('');
   console.log('  PORT=4400 node server.js      change le port (defaut 4321)');
+  process.exit(0);
+}
+
+// --- certificat TLS ---
+function readCertInfo() {
+  let pem;
+  try {
+    pem = fs.readFileSync(TLS_CERT, 'utf8');
+  } catch (err) {
+    return { error: 'certificat introuvable (' + TLS_CERT + ') : lance npm run cert' };
+  }
+  if (typeof crypto.X509Certificate !== 'function') {
+    return { error: 'Node ' + process.version + ' ne sait pas lire les certificats X.509' };
+  }
+  try {
+    const x = new crypto.X509Certificate(pem);
+    const validTo = new Date(x.validTo);
+    const validFrom = new Date(x.validFrom);
+    return {
+      subject: String(x.subject || '').replace(/\n/g, ', ').trim(),
+      san: String(x.subjectAltName || ''),
+      validFrom,
+      validTo,
+      fingerprint: String(x.fingerprint256 || ''),
+      daysLeft: Math.floor((validTo.getTime() - Date.now()) / 86400000),
+    };
+  } catch (err) {
+    return { error: 'certificat illisible : ' + (err && err.message || err) };
+  }
+}
+
+function printCertInfo(info) {
+  console.log('  Sujet          : ' + info.subject);
+  console.log('  Valide du      : ' + info.validFrom.toISOString().slice(0, 10) +
+    '  au  ' + info.validTo.toISOString().slice(0, 10) +
+    (info.daysLeft >= 0 ? '  (' + info.daysLeft + ' jours restants)' : '  (EXPIRE)'));
+  console.log('  Empreinte      : ' + info.fingerprint);
+  if (info.san) console.log('  Noms couverts  : ' + info.san.replace(/DNS:/g, '').replace(/IP Address:/g, ''));
+}
+
+if (FLAGS.includes('--cert-info')) {
+  console.log('Walkman - certificat HTTPS');
+  console.log('');
+  const info = readCertInfo();
+  if (info.error) {
+    console.error('  ' + info.error);
+    process.exit(1);
+  }
+  printCertInfo(info);
+  const urls = lanUrls(PORT, 'https');
+  for (const u of urls) console.log('  A approuver    : ' + u + '/cert.pem');
+  console.log('');
+  console.log('  Certificat auto-signe : le telephone doit accepter l\'avertissement, et');
+  console.log('  l\'installer comme autorite pour debloquer l\'installation native.');
   process.exit(0);
 }
 
@@ -354,13 +409,13 @@ function createServer() {
 
 const server = createServer();
 
-function lanUrls(port) {
-  const scheme = USE_HTTPS ? 'https' : 'http';
+function lanUrls(port, scheme) {
+  const proto = scheme || (USE_HTTPS ? 'https' : 'http');
   const out = [];
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {
     for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) out.push(scheme + '://' + net.address + ':' + port);
+      if (net.family === 'IPv4' && !net.internal) out.push(proto + '://' + net.address + ':' + port);
     }
   }
   return out;
@@ -420,8 +475,23 @@ server.on('error', (err) => {
     const scheme = USE_HTTPS ? 'https' : 'http';
     console.log('');
     console.log('  Mode           : ' + (USE_HTTPS ? 'HTTPS (certificat auto-signe)' : 'HTTP'));
+    if (USE_HTTPS) {
+      const info = readCertInfo();
+      if (info.error) {
+        console.log('  Certificat     : ' + info.error);
+      } else {
+        printCertInfo(info);
+        if (info.daysLeft < 30) {
+          console.log('  Attention      : certificat bientot expire, relance npm run cert');
+        }
+      }
+    }
     console.log('  Sur ce PC      : ' + scheme + '://localhost:' + PORT);
     for (const u of lanUrls(PORT)) console.log('  Sur le telephone : ' + u);
+    if (USE_HTTPS) {
+      const certUrl = lanUrls(PORT)[0];
+      if (certUrl) console.log('  A approuver    : ' + certUrl + '/cert.pem');
+    }
     console.log('');
     console.log('  Ctrl+C pour arreter.');
   });

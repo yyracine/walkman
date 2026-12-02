@@ -8,6 +8,7 @@
     "start": "node server.js",
     "start:https": "node server.js --https",
     "cert": "node tools/make-cert.js",
+    "cert:info": "node server.js --cert-info",
     "test": "node test/parsers.test.js && node test/library.test.js",
     "icons": "node tools/make-icons.js"
   },

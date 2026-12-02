@@ -75,6 +75,16 @@ Le certificat est **auto-signé** : c'est normal que le navigateur avertisse.
 Il est valable 825 jours ; relance `npm run cert` pour le renouveler. Il n'est
 jamais versionné (`data/` est ignoré par git) et ne quitte pas ton réseau.
 
+Pour vérifier le certificat en place (sujet, dates, empreinte SHA-256, noms
+couverts, URL à approuver) :
+
+```powershell
+npm run cert:info     # node server.js --cert-info
+```
+
+Les mêmes informations sont affichées au démarrage en mode `--https`, avec un
+avertissement si le certificat expire dans moins de 30 jours.
+
 **Si Chrome refuse d'installer l'app** (le service worker n'est pas enregistré
 tant que le certificat n'est pas approuvé), fais confiance au certificat sur le
 téléphone :
