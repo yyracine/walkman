@@ -90,6 +90,11 @@ téléphone :
 Sans cette étape, l'app reste utilisable et le bouton **Installer** affiche le
 pas-à-pas manuel (ajout à l'écran d'accueil).
 
+La fenêtre d'installation commence par un **diagnostic** qui indique le blocage
+rencontré : page en HTTP, service worker refusé (certificat non approuvé, avec
+un bouton pour télécharger `cert.pem`), service worker actif mais invite pas
+encore proposée, ou navigateur sans installation automatique.
+
 ## Utilisation
 
 - **Morceaux / Albums / Artistes** : navigation, lecture directe.

@@ -1,6 +1,6 @@
 'use strict';
 // Cache de la coquille de l'app (l'audio et l'API passent toujours par le reseau).
-const CACHE = 'walkman-v4';
+const CACHE = 'walkman-v5';
 const SHELL = [
   '/',
   '/index.html',

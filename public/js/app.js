@@ -303,6 +303,12 @@ function watchScan() {
 /* ---------------- installation (PWA) ---------------- */
 
 let installEvent = null;
+let swState = 'unsupported'; // unsupported | pending | ok | error
+
+function secureContext() {
+  const h = location.hostname;
+  return location.protocol === 'https:' || h === 'localhost' || h === '127.0.0.1' || h === '::1';
+}
 
 function isStandalone() {
   try {
@@ -330,10 +336,38 @@ function hideInstallButton() {
 }
 
 // Safari iOS n'implemente pas beforeinstallprompt : on explique le geste.
+// Le diagnostic en tete indique pourquoi l'invite native ne vient pas.
+function installDiagnostic() {
+  const note = (html) => '<div class="install-note">' + html + '</div>';
+  if (!secureContext()) {
+    return note('<b>Page ouverte en HTTP.</b> L\'installation native exige HTTPS : ' +
+      'lance <code>npm run cert</code> puis <code>npm run start:https</code>, et rouvre l\'app ' +
+      'en <b>https://</b> (adresse affichée au démarrage du serveur).');
+  }
+  if (swState === 'error') {
+    return note('<b>Le navigateur a refusé le service worker.</b> C\'est presque toujours le ' +
+      'certificat auto-signé qui n\'est pas approuvé : télécharge-le et installe-le comme ' +
+      'certificat d\'autorité (Android : Paramètres → Sécurité → Installer un certificat → ' +
+      'Certificat CA ; iOS : ouvre le fichier puis active la confiance dans Réglages).' +
+      '<br><a class="cert-link" href="/cert.pem" download>Télécharger cert.pem</a>');
+  }
+  if (swState === 'pending') {
+    return note('Mise en place du service worker… recharge la page dans un instant.');
+  }
+  if (swState === 'ok') {
+    return note('Le service worker est actif, mais le navigateur n\'a pas encore proposé ' +
+      'l\'installation : utilise l\'icône d\'installation de la barre d\'adresse, ou le menu ' +
+      '⋮ → <b>Installer</b>.');
+  }
+  return note('Ce navigateur ne gère pas l\'installation automatique : utilise son menu ' +
+    '(⋮ → <b>Installer l\'application</b> / <b>Ajouter à l\'écran d\'accueil</b>).');
+}
+
 function openInstallHelp() {
   const step = (n, html) =>
     '<div class="install-step"><span class="install-num">' + n + '</span><span>' + html + '</span></div>';
   openModal('Installer Walkman',
+    installDiagnostic() +
     '<div style="padding:2px 8px 4px">' +
       (isIos()
         ? step(1, 'Ouvre le menu <b>Partager</b> de Safari (le carré avec une flèche).') +
@@ -661,10 +695,17 @@ async function boot() {
   }
 }
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
+if ('serviceWorker' in navigator) {
+  if (secureContext()) {
+    swState = 'pending';
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js')
+        .then(() => { swState = 'ok'; })
+        .catch(() => { swState = 'error'; });
+    });
+  }
+} else {
+  swState = 'unsupported';
 }
 
 boot();
