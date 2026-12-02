@@ -70,6 +70,29 @@ function printCertInfo(info) {
   if (info.san) console.log('  Noms couverts  : ' + info.san.replace(/DNS:/g, '').replace(/IP Address:/g, ''));
 }
 
+// Etat du certificat, memoise (le fichier ne change qu'apres npm run cert)
+let certCache = { mtime: -1, info: null };
+function certState() {
+  let mtime;
+  try {
+    mtime = fs.statSync(TLS_CERT).mtimeMs;
+  } catch (_) {
+    return { ok: false, error: 'aucun certificat' };
+  }
+  if (certCache.mtime !== mtime) {
+    const info = readCertInfo();
+    certCache = { mtime, info };
+  }
+  const info = certCache.info;
+  if (!info || info.error) return { ok: false, error: (info && info.error) || 'certificat illisible' };
+  return {
+    ok: true,
+    subject: info.subject,
+    daysLeft: info.daysLeft,
+    fingerprint: info.fingerprint,
+  };
+}
+
 if (FLAGS.includes('--cert-info')) {
   console.log('Walkman - certificat HTTPS');
   console.log('');
@@ -285,6 +308,7 @@ async function handleApi(req, res, url) {
       total: p.total,
       count: library.tracks.length,
       elapsedMs: p.startedAt ? (p.finishedAt || Date.now()) - p.startedAt : 0,
+      cert: certState(),
     });
   }
 

@@ -103,7 +103,9 @@ pas-à-pas manuel (ajout à l'écran d'accueil).
 La fenêtre d'installation commence par un **diagnostic** qui indique le blocage
 rencontré : page en HTTP, service worker refusé (certificat non approuvé, avec
 un bouton pour télécharger `cert.pem`), service worker actif mais invite pas
-encore proposée, ou navigateur sans installation automatique.
+encore proposée, ou navigateur sans installation automatique. Elle affiche
+aussi l'état du certificat (jours restants, fin de son empreinte, ou alerte
+« expiré »).
 
 ## Utilisation
 
@@ -142,7 +144,7 @@ tools/make-cert.js   génère le certificat HTTPS (npm run cert)
 | Route | Méthode | Description |
 |---|---|---|
 | `/api/tracks` | GET | `{ musicDir, count, tracks[] }` |
-| `/api/status` | GET | avancement du scan : `{ scanning, done, total, count, elapsedMs }` |
+| `/api/status` | GET | avancement du scan : `{ scanning, done, total, count, elapsedMs, cert }` (`cert` = sujet, jours restants, empreinte) |
 | `/cert.pem` | GET | certificat HTTPS public, à approuver sur le téléphone |
 | `/api/scan` | POST | réanalyse ; renvoie `{ count, pruned }` |
 | `/api/stream/:id` | GET/HEAD | flux audio, supporte `Range` (206) |
